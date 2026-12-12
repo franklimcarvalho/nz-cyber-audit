@@ -1,0 +1,25 @@
+﻿AUTORIZAÇÃO PARA VERIFICAÇÃO DE SEGURANÇA — NZ CYBER AUDIT
+
+Eu, ____________________________________________________________,
+autorizo a NZ Informática / ______________________________________
+a realizar verificação de segurança (auditoria defensiva de configuração)
+nos equipamentos e na rede abaixo, usando a ferramenta NZ CYBER AUDIT.
+
+Equipamentos / rede autorizados:
+_________________________________________________________________
+_________________________________________________________________
+
+Local: __________________________________________________________
+Data: ____/____/________   Horário: ________ às ________
+
+Entendo que:
+- A verificação apenas lê configurações (antivírus, firewall, atualizações,
+  contas, programas de acesso remoto, portas e compartilhamentos).
+- Nenhum arquivo será apagado ou alterado pela ferramenta.
+- Serão gerados relatórios com informações técnicas dos equipamentos,
+  que devem ser tratados como confidenciais e entregues a mim.
+- Posso interromper a verificação a qualquer momento.
+
+Assinatura: _____________________________________________________
+Nome legível / cargo: ___________________________________________
+Documento (opcional): ___________________________________________

@@ -1,0 +1,59 @@
+﻿NZ CYBER AUDIT 5.3 PRO — GUIA RÁPIDO DE CAMPO
+==============================================
+
+ANTES DE SAIR PARA O CLIENTE
+- Rode AUTOTESTE.bat uma vez: ele confere arquivos, sintaxe e integridade.
+- Leve a pasta inteira num pendrive confiável e o MODELO-AUTORIZACAO.txt.
+
+NA VISITA AO CLIENTE (verificação avulsa)
+1. Extraia a pasta e abra ABRIR-COMO-ADMINISTRADOR.bat (dois cliques).
+2. Na tela inicial, preencha Cliente, Técnico e Ordem de serviço.
+   Modo Rápida para a visita; Completa quando precisar de precisão máxima.
+3. Clique em VERIFICAR ESTE PC AGORA e aguarde (o tempo aparece no rodapé).
+4. Mostre a nota e os problemas ao cliente, do mais grave ao menos grave.
+5. Entregue o RESUMO P/ CLIENTE (texto) ou o RELATÓRIO BONITO (HTML,
+   imprimível). Os dois ficam salvos na pasta Reports.
+6. Depois de corrigir, verifique de novo e use Relatórios >
+   COMPARAR ÚLTIMAS 2 AUDITORIAS para mostrar a evolução.
+
+CLONAGEM / TROCA DE DISCO
+- Na entrega ou primeira visita: aba Clonagem > COLETAR IMPRESSÃO >
+  SALVAR COMO REFERÊNCIA. Guarde o arquivo fora do PC do cliente.
+- Na volta: aba Clonagem > COMPARAR COM REFERÊNCIA. Disco físico diferente
+  com a mesma identidade do Windows é o padrão clássico de clonagem.
+- Dois PCs suspeitos: COMPARAR DOIS PCs detecta identidade duplicada
+  (imagem clonada sem sysprep). Detalhes em CLONAGEM-COMO-FUNCIONA.md.
+
+REDE DO CLIENTE
+- Aba Rede local > DETECTAR MINHA REDE > marque a autorização >
+  PROCURAR DISPOSITIVOS. Confira equipamentos desconhecidos e alertas.
+
+MONITORAMENTO CONTÍNUO DOS CLIENTES
+1. Em cada PC do cliente (com autorização): copie a pasta Agent e execute
+   INSTALAR-AGENTE.bat como Administrador. Ele coleta snapshot a cada
+   15 minutos, sem abrir porta nenhuma.
+2. Para auditar remotamente, o WinRM do cliente precisa estar ativo conforme
+   a política dele (nunca em rede pública, nunca TrustedHosts=*).
+3. Na sua máquina: aba Clientes > adicione nome/IP e cliente/grupo >
+   MONITORAR TODOS AGORA. Alertas só aparecem quando algo muda
+   (novo, gravidade alterada ou resolvido) — sem spam a cada ciclo.
+4. Quer automático? Aba Clientes > MONITORAMENTO AUTOMÁTICO (15 min).
+   Para desligar, DESLIGAR AUTOMÁTICO na mesma aba.
+5. Para remover o agente do cliente: DESINSTALAR-AGENTE.bat nele.
+
+REGRAS
+- Somente em equipamentos/redes seus ou com autorização expressa do dono.
+- A ferramenta só lê configurações: não apaga, não desliga serviços e não
+  tenta invadir equipamentos. Não é antivírus nem perícia forense.
+- Relatórios e a pasta Data são sensíveis: guarde com controle de acesso
+  e apague o que não precisar mais.
+- Item listado (AnyDesk instalado, porta aberta) não prova invasão:
+  confirme se é intencional antes de concluir qualquer coisa.
+
+Compatível com Windows 10/11. Não precisa instalar nada além do agente
+(opcional) e não desative o antivírus para usar.
+
+
+NOVO NA 5.2 e 5.3: aba Corrigir (Central de Correções + autorreparo do sistema). Veja CORRECOES-AUTOMATICAS.md.
+
+NOVO NA 5.3: aba Malware (Malware Detector) com opção de correção. Veja MALWARE-DETECTOR.md.
