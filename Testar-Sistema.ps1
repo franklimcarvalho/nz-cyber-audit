@@ -110,13 +110,6 @@ try {
 } catch { Check 'Malware Detector: testes internos' $false $_.Exception.Message }
 
 try {
-    $muse = Join-Path $root 'MUSE-IA'
-    $museFiles = @(Get-ChildItem -LiteralPath $muse -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'LEIA-ME.txt' })
-    if ($museFiles.Count -eq 0) { Write-Host '[AVISO] MUSE-IA: pasta ainda vazia (copie o conteúdo do MUSE IA para ela).' -ForegroundColor Yellow }
-    else { Check ("MUSE-IA: {0} arquivo(s) encontrado(s)" -f $museFiles.Count) $true }
-} catch { Check 'MUSE-IA' $false $_.Exception.Message }
-
-try {
     $integrity = Test-NZIntegrity -Root $root
     $bad = @($integrity | Where-Object { $_.Status -ne 'OK' })
     Check ("Integridade dos arquivos ({0} conferidos)" -f @($integrity).Count) ($bad.Count -eq 0) `

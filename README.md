@@ -86,4 +86,4 @@ possível verificar em vez de fingir que está tudo certo.
 
 NOVO NA 5.2 e 5.3: aba Corrigir (Central de Correções + autorreparo do sistema). Veja CORRECOES-AUTOMATICAS.md.
 
-NOVO NA 5.3: 12 verificações a mais (suporte do Windows, exclusões do Defender, hosts, proxy/DNS, persistência), Plano de ação nos relatórios e pasta `MUSE-IA`. Veja `CHANGELOG.md`.
+NOVO NA 5.3: 12 verificações a mais (suporte do Windows, exclusões do Defender, hosts, proxy/DNS, persistência), Plano de ação nos relatórios. Veja `CHANGELOG.md`.

@@ -21,7 +21,7 @@ possível) no HTML e no resumo em texto.
 **Pacote:** `Gerar-Manifesto.ps1` (regenera o SHA-256 depois de mudar arquivos;
 o cadastro de clientes `endpoints.json` não entra mais no manifesto, para a
 integridade não acusar "alterado" quando você cadastra um cliente); pasta
-`MUSE-IA` reservada; autoteste com testes do plano de ação.
+autoteste com testes do plano de ação.
 
 ## 5.2 PRO
 Aba Corrigir (Central de Correções + autorreparo). Ver `CORRECOES-AUTOMATICAS.md`.
