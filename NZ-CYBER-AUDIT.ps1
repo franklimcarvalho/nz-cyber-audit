@@ -919,7 +919,7 @@ function Confirm-And-ApplyMalwareFixes($Items) {
         'Confirmar correções de malware', 'YesNo', 'Warning')
     if ($answer -ne 'Yes') { return }
     $planJson = $items | ConvertTo-Json -Depth 6
-    Start-Bg 'MalFix' 'param($Core, $PlanJson) . $Core; Invoke-NZMalwareFixPlan -Plan @($PlanJson | ConvertFrom-Json)' @($script:CorePath, $planJson) 'Aplicando correções...'
+    Start-Bg 'MalFix' 'param($Core, $PlanJson) . $Core; Invoke-NZMalwareFixPlan -Plan (ConvertFrom-NZPlanJson $PlanJson)' @($script:CorePath, $planJson) 'Aplicando correções...'
 }
 $btnMalFixSel.Add_Click({
     if (-not $script:MalScan) { Show-Msg 'Rode DETECTAR MALWARE primeiro.' 'Malware Detector'; return }
