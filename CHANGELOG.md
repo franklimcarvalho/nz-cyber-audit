@@ -2,6 +2,8 @@
 
 ## 5.3 PRO
 
+**Painel redesenhado:** navegação lateral com ícones (no lugar das abas), cabeçalho com degradê que mostra a seção atual, cartões com faixa de destaque, tabelas zebradas, botões com efeito ao passar o mouse, status de Administrador na lateral e, no Início, cartão e botão do Malware Detector. A janela ficou maior (1360x820) para acomodar a lateral.
+
 **MALWARE DETECTOR** (aba Malware, `DETECTAR-MALWARE.bat`, `Detectar-Malware.ps1`): processos suspeitos, RATs, keyloggers, persistência, conexões, alterações no Windows, tarefas agendadas, rootkits, nível de risco, correções com quarentena reversível e relatório HTML + PDF. Veja `MALWARE-DETECTOR.md`.
 
 **Novas verificações (agente):**

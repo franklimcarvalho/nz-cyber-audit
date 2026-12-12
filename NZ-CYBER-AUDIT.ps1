@@ -52,6 +52,8 @@ function New-Button($Parent, $Text, $X, $Y, $W, $H = 44, $Handler = $null, $Prim
     $b.ForeColor = [Drawing.Color]::White
     $b.Font = if ($H -ge 56) { $F.BigBtn } else { $F.Btn }
     $b.Cursor = [Windows.Forms.Cursors]::Hand
+    $b.FlatAppearance.MouseOverBackColor = [Drawing.Color]::FromArgb(0, 140, 200)
+    $b.FlatAppearance.MouseDownBackColor = [Drawing.Color]::FromArgb(0, 90, 140)
     if ($Handler) { $b.Add_Click($Handler) }
     $Parent.Controls.Add($b); return $b
 }
@@ -87,6 +89,8 @@ function New-Grid($Parent, $X, $Y, $W, $H, $Columns) {
     $g.SelectionMode = 'FullRowSelect'; $g.AutoSizeRowsMode = 'AllCells'
     $g.ScrollBars = 'Both'; $g.RowTemplate.Height = 24; $g.ColumnHeadersHeight = 28
     $g.DefaultCellStyle.WrapMode = 'True'
+    $g.AlternatingRowsDefaultCellStyle.BackColor = [Drawing.Color]::FromArgb(16, 36, 58)
+    $g.GridColor = [Drawing.Color]::FromArgb(29, 58, 85); $g.CellBorderStyle = 'SingleHorizontal'
     foreach ($col in $Columns) {
         $c = New-Object Windows.Forms.DataGridViewTextBoxColumn
         $c.HeaderText = $col[0]; $c.Width = $col[1]
@@ -99,6 +103,7 @@ function New-Card($Parent, $X, $Y, $W, $Title) {
     $p.Location = New-Object Drawing.Point($X, $Y); $p.Size = New-Object Drawing.Size($W, 118)
     $p.BackColor = $C.Panel; $p.BorderStyle = 'FixedSingle'
     $Parent.Controls.Add($p)
+    $strip = New-Object Windows.Forms.Panel; $strip.Dock = 'Top'; $strip.Height = 3; $strip.BackColor = $C.Accent; $p.Controls.Add($strip)
     New-Label $p $Title 14 10 ($W - 28) 22 $F.Small $C.Muted | Out-Null
     $value = New-Label $p '--' 14 34 ($W - 28) 52 $F.CardBig $C.Accent
     $detail = New-Label $p '' 14 88 ($W - 28) 24 $F.Small $C.Muted
@@ -111,8 +116,8 @@ function Show-Msg($Text, $Title = 'NZ CYBER AUDIT 5.3 PRO') {
 # ---------- janela principal ----------
 $form = New-Object Windows.Forms.Form
 $form.Text = 'NZ CYBER AUDIT 5.3 PRO - Segurança para você e seus clientes'
-$form.Size = New-Object Drawing.Size(1180, 800)
-$form.MinimumSize = New-Object Drawing.Size(1020, 680)
+$form.Size = New-Object Drawing.Size(1360, 820)
+$form.MinimumSize = New-Object Drawing.Size(1240, 700)
 $form.StartPosition = 'CenterScreen'
 $form.BackColor = $C.Bg; $form.ForeColor = $C.Text
 $form.Font = $F.Body
@@ -120,8 +125,17 @@ $form.Font = $F.Body
 $header = New-Object Windows.Forms.Panel
 $header.Dock = 'Top'; $header.Height = 96; $header.BackColor = $C.Bg
 $form.Controls.Add($header)
-New-Label $header 'NZ CYBER AUDIT' 24 12 420 44 $F.Title $C.Accent | Out-Null
-New-Label $header 'Verifique a segurança deste PC, descubra quem esta na rede e gere relatório para o cliente.' 26 58 820 24 $F.Sub $C.Muted | Out-Null
+$headerTitle = New-Label $header 'Início' 24 10 620 44 $F.Title $C.Accent
+$headerSub = New-Label $header 'Verifique a segurança deste PC, descubra quem está na rede e gere relatório para o cliente.' 26 58 820 24 $F.Sub $C.Muted
+$header.Add_Paint({ param($s, $e)
+    $r = $s.ClientRectangle
+    if ($r.Width -gt 0 -and $r.Height -gt 0) {
+        $br = New-Object Drawing.Drawing2D.LinearGradientBrush($r, [Drawing.Color]::FromArgb(7, 17, 31), [Drawing.Color]::FromArgb(6, 52, 88), 0.0)
+        $e.Graphics.FillRectangle($br, $r); $br.Dispose()
+        $pen = New-Object Drawing.Pen([Drawing.Color]::FromArgb(0, 200, 255), 2)
+        $e.Graphics.DrawLine($pen, 0, $r.Height - 1, $r.Width, $r.Height - 1); $pen.Dispose()
+    }
+})
 $adminLabel = New-Label $header '' 860 16 296 48 $F.Small $C.Warn
 $adminLabel.TextAlign = 'TopRight'; $adminLabel.Anchor = 'Top,Right'
 if ($script:IsAdmin) {
@@ -164,6 +178,58 @@ $tabClone = New-Tab '  Clonagem  '
 $tabFix = New-Tab '  Corrigir  '
 $tabReports = New-Tab '  Relatórios  '
 $tabHelp = New-Tab '  Ajuda  '
+
+# ---------- navegação lateral (substitui as abas) ----------
+try { $tabs.Appearance = 'Buttons'; $tabs.SizeMode = 'Fixed'; $tabs.ItemSize = New-Object Drawing.Size(0, 1); $tabs.Padding = New-Object Drawing.Point(0, 0) } catch { }
+$sideBg = [Drawing.Color]::FromArgb(5, 12, 22)
+$sidebar = New-Object Windows.Forms.Panel
+$sidebar.Dock = 'Left'; $sidebar.Width = 184; $sidebar.BackColor = $sideBg
+$form.Controls.Add($sidebar); $sidebar.SendToBack()
+$brandNz = New-Label $sidebar 'NZ' 16 14 70 44 (New-Object Drawing.Font('Segoe UI', 26, [Drawing.FontStyle]::Bold)) $C.Accent
+New-Label $sidebar 'CYBER AUDIT' 18 58 150 20 (New-Object Drawing.Font('Segoe UI', 10, [Drawing.FontStyle]::Bold)) $C.Text | Out-Null
+New-Label $sidebar 'versão 5.3 PRO' 18 78 150 18 $F.Small $C.Muted | Out-Null
+$navDefs = @(
+    @($tabHome, [string][char]0x2302, 'Início', 'Visão geral e ações rápidas'),
+    @($tabAudit, [string][char]0x2714, 'Verificar PC', 'Verifique a segurança deste computador e gere a nota de 0 a 100'),
+    @($tabMalware, [string][char]0x2623, 'Malware', 'Detecte processos suspeitos, RATs, keyloggers, persistência e rootkits, com correção'),
+    @($tabNetwork, [string][char]0x21C4, 'Rede local', 'Descubra quem está conectado à sua rede'),
+    @($tabRemote, [string][char]0x2318, 'Outro computador', 'Audite um computador remoto da rede'),
+    @($tabClients, [string][char]0x2630, 'Clientes', 'Cadastro e monitoramento dos computadores dos clientes'),
+    @($tabClone, [string][char]0x29C9, 'Clonagem', 'Análise forense de clonagem e cópia de sistema'),
+    @($tabFix, [string][char]0x271A, 'Corrigir', 'Central de Correções: aplique melhorias de segurança com confirmação'),
+    @($tabReports, [string][char]0x25A4, 'Relatórios', 'Relatórios salvos para abrir, enviar e comparar'),
+    @($tabHelp, [string][char]0x24D8, 'Ajuda', 'Como usar o NZ CYBER AUDIT'))
+$script:NavItems = @()
+$navY = 112
+foreach ($nd in $navDefs) {
+    $nb = New-Object Windows.Forms.Button
+    $nb.Text = ('  {0}   {1}' -f $nd[1], $nd[2]); $nb.Tag = $nd[0]
+    $nb.Location = New-Object Drawing.Point(0, $navY); $nb.Size = New-Object Drawing.Size(184, 44)
+    $nb.FlatStyle = 'Flat'; $nb.FlatAppearance.BorderSize = 0
+    $nb.FlatAppearance.MouseOverBackColor = [Drawing.Color]::FromArgb(14, 34, 56)
+    $nb.FlatAppearance.MouseDownBackColor = $C.AccentDark
+    $nb.TextAlign = 'MiddleLeft'; $nb.Font = $F.Btn; $nb.BackColor = $sideBg; $nb.ForeColor = $C.Muted
+    $nb.Cursor = [Windows.Forms.Cursors]::Hand
+    $nb.Add_Click({ param($s, $e) $tabs.SelectedTab = $s.Tag; if ($s.Tag -eq $tabReports) { try { Refresh-Reports } catch { } } })
+    $sidebar.Controls.Add($nb)
+    $script:NavItems += [pscustomobject]@{ Button = $nb; Tab = $nd[0]; Title = $nd[2]; Sub = $nd[3] }
+    $navY += 44
+}
+$navStatus = New-Label $sidebar '' 14 0 160 40 $F.Small $C.Muted
+$navStatus.Anchor = 'Bottom,Left'; $navStatus.Top = 0
+$sidebar.Add_Resize({ $navStatus.Top = $sidebar.Height - 52 })
+if ($script:IsAdmin) { $navStatus.Text = [string][char]0x25CF + ' Administrador' ; $navStatus.ForeColor = $C.Green }
+else { $navStatus.Text = [string][char]0x25CF + ' Sem Administrador (verificação limitada)'; $navStatus.ForeColor = $C.Warn }
+function Set-NavActive {
+    foreach ($it in $script:NavItems) {
+        if ($tabs.SelectedTab -eq $it.Tab) {
+            $it.Button.BackColor = $C.AccentDark; $it.Button.ForeColor = [Drawing.Color]::White
+            $headerTitle.Text = $it.Title; $headerSub.Text = $it.Sub
+        } else { $it.Button.BackColor = $sideBg; $it.Button.ForeColor = $C.Muted }
+    }
+}
+$tabs.Add_SelectedIndexChanged({ Set-NavActive })
+Set-NavActive
 
 # ---------- execução em segundo plano (a tela não trava) ----------
 $timer = New-Object Windows.Forms.Timer
@@ -256,6 +322,11 @@ $cardScore = New-Card $tabHome 24 338 262 'NOTA DE SEGURANÇA (ÚLTIMA VERIFICA�
 $cardFindings = New-Card $tabHome 302 338 262 'PROBLEMAS QUE PEDEM ATENÇÃO'
 $cardComputer = New-Card $tabHome 580 338 262 'ESTE COMPUTADOR'
 $cardLast = New-Card $tabHome 858 338 262 'ÚLTIMA VERIFICAÇÃO'
+$cardMalware = New-Card $tabHome 24 470 262 'RISCO DE MALWARE (ÚLTIMA DETECÇÃO)'
+$cardMalware.Value.Font = $F.H; $cardMalware.Value.Text = 'Não verificado'; $cardMalware.Value.ForeColor = $C.Muted
+$cardMalware.Detail.Text = 'Clique em Detectar malware'
+$btnHomeMalware = New-Button $tabHome 'DETECTAR MALWARE AGORA' 302 470 540 118 $null $true
+$btnHomeMalware.Add_Click({ $tabs.SelectedTab = $tabMalware; $btnMalScan.PerformClick() })
 $cardComputer.Value.Text = $env:COMPUTERNAME; $cardComputer.Value.Font = $F.H
 $cardComputer.Detail.Text = ('Usuário: {0}' -f $env:USERNAME)
 $cardLast.Value.Font = $F.H
@@ -905,6 +976,9 @@ $btnMalScan.Add_Click({
 })
 function On-MalScanDone($Scan) {
     Show-MalwareScan $Scan
+    $cardMalware.Value.Text = [string]$Scan.RiskLevel
+    $cardMalware.Value.ForeColor = switch ($Scan.RiskLevel) { 'Crítico' { $C.Danger } 'Alto' { $C.Danger } 'Médio' { $C.Warn } 'Baixo' { $C.Warn } default { $C.Green } }
+    $cardMalware.Detail.Text = ('{0}/100 - {1}' -f $Scan.RiskScore, $Scan.CollectedAt.Substring(0, 16))
     $statusLabel.Text = 'Detecção concluída.'
     if (-not $Scan.IsAdmin) { $malStatus.Text = 'Atenção: sem Administrador várias verificações ficam limitadas (veja "Não foi possível verificar" no relatório).' }
     else { $malStatus.Text = 'Selecione linhas (Ctrl/Shift para várias) e clique em CORRIGIR SELECIONADAS. "Seguro" = reversível e de baixo impacto; "Cautela" = leia o aviso antes.' }
@@ -1117,7 +1191,7 @@ $btnSelfTest = New-Button $tabHelp 'EXECUTAR AUTOTESTE' 748 558 368 42 {
 
 # ---------- início ----------
 $script:ActionButtons = @($btnHomeAudit, $btnHomeNetwork, $btnHomeRemote, $btnHomeReports,
-    $btnAudit, $btnScan, $btnDetect, $btnTestRemote, $btnRemoteAudit, $btnCompare, $btnRunCycle, $btnAddEndpoint, $btnAuditEndpoint, $btnCollectFp, $btnCompareFp, $btnComparePair, $btnFixAnalyze, $btnMalScan, $btnMalFixSel, $btnMalFixSafe, $btnMalReport, $btnMalQuar, $btnFixSelected, $btnFixSafe, $btnSelfHealth, $btnSelfRepair)
+    $btnAudit, $btnScan, $btnDetect, $btnTestRemote, $btnRemoteAudit, $btnCompare, $btnRunCycle, $btnAddEndpoint, $btnAuditEndpoint, $btnCollectFp, $btnCompareFp, $btnComparePair, $btnFixAnalyze, $btnHomeMalware, $btnMalScan, $btnMalFixSel, $btnMalFixSafe, $btnMalReport, $btnMalQuar, $btnFixSelected, $btnFixSafe, $btnSelfHealth, $btnSelfRepair)
 $detected = Get-NZLocalNetworkCidr
 if ($detected) { $cidrBox.Text = $detected }
 Refresh-Reports
