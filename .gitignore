@@ -1,0 +1,13 @@
+# Relatórios e dados gerados (contêm informações sensíveis dos computadores auditados)
+Reports/*
+!Reports/.gitkeep
+Data/*
+!Data/.gitkeep
+Data/Alertas/*
+!Data/Alertas/.gitkeep
+Data/Quarentena/
+*.nzq
+# Segredos e arquivos locais
+*.pfx
+*.key
+.env
