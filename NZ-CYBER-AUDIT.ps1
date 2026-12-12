@@ -788,7 +788,7 @@ function Confirm-And-ApplyFixes($Items) {
         'Confirmar correções', 'YesNo', 'Question')
     if ($answer -ne 'Yes') { return }
     $planJson = $items | ConvertTo-Json -Depth 5
-    Start-Bg 'ApplyFixes' 'param($Core, $PlanJson) . $Core; Invoke-NZFixPlan -Plan @($PlanJson | ConvertFrom-Json)' `
+    Start-Bg 'ApplyFixes' 'param($Core, $PlanJson) . $Core; Invoke-NZFixPlan -Plan @($PlanJson | ConvertFrom-Json | ForEach-Object { $_ })' `
         @($script:CorePath, $planJson) 'Aplicando correções...'
 }
 $btnFixSelected.Add_Click({
