@@ -942,7 +942,7 @@ $btnMalDelete.BackColor = [Drawing.Color]::FromArgb(150, 30, 50); $btnMalDelete.
 $btnMalReport = New-Button $tabMalware 'RELATÓRIO HTML + PDF' 734 152 200 40 $null $false
 $btnMalQuar = New-Button $tabMalware 'QUARENTENA' 944 152 172 40 $null $false
 $malGrid = New-Grid $tabMalware 24 202 1092 300 @(
-    @('Risco', 78), @('Categoria', 150), @('Ameaça / indicador', 300), @('Evidência', 290), @('Correção disponível', 274))
+    @('Risco', 70), @('Categoria', 110), @('Ameaça / indicador', 230), @('Evidência', 200), @('Local do arquivo', 290), @('Correção disponível', 192))
 $malStatus = New-Label $tabMalware 'Selecione linhas (Ctrl/Shift para várias) e clique em CORRIGIR SELECIONADAS. "Seguro" = reversível e de baixo impacto; "Cautela" = leia o aviso antes.' 24 510 1092 44 $F.Small $C.Warn
 $script:MalScan = $null
 $script:MalRows = @()
@@ -959,14 +959,16 @@ function Show-MalwareScan($Scan) {
     foreach ($t in @($Scan.Threats)) {
         $lvl = switch ($t.Level) { 'Critico' { 'Crítico' } 'Medio' { 'Médio' } default { $t.Level } }
         $fixText = if ($t.Fix) { '{0} [{1}]' -f $t.Fix.Title, $t.Fix.Risk } else { 'Sem correção automática (veja a recomendação)' }
-        $idx = $malGrid.Rows.Add($lvl, $t.Category, $t.Title, $t.Evidence, $fixText)
+        $loc = Get-NZThreatLocation $t
+        $idx = $malGrid.Rows.Add($lvl, $t.Category, $t.Title, $t.Evidence, $loc, $fixText)
+        if ($loc) { $malGrid.Rows[$idx].Cells[4].ToolTipText = $loc }
         $malGrid.Rows[$idx].Cells[0].Style.ForeColor = $colors[[string]$t.Level]
         $malGrid.Rows[$idx].Cells[0].Style.Font = $F.Btn
         $malGrid.Rows[$idx].Cells[2].ToolTipText = ($t.Detail + "`r`n`r`nO que fazer: " + $t.Recommendation)
         $script:MalRows += [pscustomobject]@{ Threat = $t; General = $null }
     }
     foreach ($g in @($script:MalPlan | Where-Object { -not $_.ThreatId })) {
-        $idx = $malGrid.Rows.Add('Info', $g.Category, $g.Threat, '', ('{0} [{1}]' -f $g.Title, $g.Risk))
+        $idx = $malGrid.Rows.Add('Info', $g.Category, $g.Threat, '', '', ('{0} [{1}]' -f $g.Title, $g.Risk))
         $script:MalRows += [pscustomobject]@{ Threat = $null; General = $g }
     }
     $s = $Scan
@@ -975,7 +977,7 @@ function Show-MalwareScan($Scan) {
     $malSummary.Text = ('Risco: {0} ({1}/100). {2} crítico(s), {3} alto(s), {4} médio(s), {5} baixo(s), {6} info. {7}s.' -f `
         $s.RiskLevel, $s.RiskScore, $s.Counts.Critico, $s.Counts.Alto, $s.Counts.Medio, $s.Counts.Baixo, $s.Counts.Info, $s.DurationSeconds)
     if (@($s.Threats).Count -eq 0) {
-        [void]$malGrid.Rows.Add('Info', 'Geral', 'Nenhum indicador de malware encontrado', 'Isso não prova que o PC está limpo; mantenha o antivírus atualizado.', '')
+        [void]$malGrid.Rows.Add('Info', 'Geral', 'Nenhum indicador de malware encontrado', 'Isso não prova que o PC está limpo; mantenha o antivírus atualizado.', '', '')
     }
 }
 $btnMalScan.Add_Click({
@@ -1114,7 +1116,7 @@ $btnNmFix = New-Button $tabNetMal 'CORRIGIR SELECIONADOS' 718 232 220 44 $null $
 $btnNmDelete = New-Button $tabNetMal 'EXCLUIR ARQUIVOS' 950 232 166 44 $null $false
 $btnNmDelete.BackColor = [Drawing.Color]::FromArgb(150, 30, 50); $btnNmDelete.FlatAppearance.BorderColor = $C.Danger
 $nmGrid = New-Grid $tabNetMal 24 288 1092 232 @(
-    @('Computador', 130), @('Risco', 76), @('Categoria', 140), @('Ameaça / indicador', 290), @('Evidência', 250), @('Correção', 206))
+    @('Computador', 110), @('Risco', 64), @('Categoria', 100), @('Ameaça / indicador', 210), @('Evidência', 190), @('Local do arquivo', 270), @('Correção', 148))
 $btnNmReport = New-Button $tabNetMal 'RELATÓRIOS HTML + PDF' 24 528 260 36 $null $false
 $nmStatus = New-Label $tabNetMal 'CORRIGIR move para quarentena (reversível). EXCLUIR apaga definitivamente (fica o SHA-256 no registro) e pede confirmação extra.' 296 528 820 40 $F.Small $C.Warn
 $script:NmRows = @(); $script:NmResults = @(); $script:NmCred = $null; $script:NmProbe = @()
@@ -1134,7 +1136,9 @@ function Show-NmRows($Rows) {
     foreach ($r in $script:NmRows) {
         $lvl = switch ($r.Level) { 'Critico' { 'Crítico' } 'Medio' { 'Médio' } default { $r.Level } }
         $fixText = if ($r.Fix) { '{0} [{1}]' -f $r.Fix.Title, $r.Fix.Risk } else { 'Sem correção automática' }
-        $i = $nmGrid.Rows.Add($r.Computer, $lvl, $r.Category, $r.Title, $r.Evidence, $fixText)
+        $loc = if ($r.Threat) { Get-NZThreatLocation $r.Threat } else { '' }
+        $i = $nmGrid.Rows.Add($r.Computer, $lvl, $r.Category, $r.Title, $r.Evidence, $loc, $fixText)
+        if ($loc) { $nmGrid.Rows[$i].Cells[5].ToolTipText = ('{0}: {1}' -f $r.Computer, $loc) }
         if ($colors.ContainsKey([string]$r.Level)) { $nmGrid.Rows[$i].Cells[1].Style.ForeColor = $colors[[string]$r.Level] }
     }
 }
