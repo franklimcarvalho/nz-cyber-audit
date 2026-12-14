@@ -1,4 +1,4 @@
-[![CI](https://github.com/franklimcarvalho/nz-cyber-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/franklimcarvalho/nz-cyber-audit/actions/workflows/ci.yml)
+﻿[![CI](https://github.com/franklimcarvalho/nz-cyber-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/franklimcarvalho/nz-cyber-audit/actions/workflows/ci.yml)
 
 # NZ CYBER AUDIT 5.3 PRO
 
@@ -26,6 +26,7 @@ Antes de sair para o cliente, rode **`AUTOTESTE.bat`** uma vez.
 - **Outro computador** — auditoria remota autorizada via WinRM, com teste de
   conexão antes.
 - **Malware** — Malware Detector: processos suspeitos, RATs, keyloggers, persistência, conexões, tarefas, rootkits, risco por nível, **correção com quarentena reversível** e relatório HTML + PDF (`MALWARE-DETECTOR.md`).
+- **Malware na rede** — procura vírus/RATs em outros PCs da rede (sonda de portas + varredura via WinRM) e permite corrigir (quarentena) ou excluir os arquivos maliciosos. Somente em computadores seus ou autorizados.
 - **Clonagem** — impressão digital do PC (disco, volume, identidade do Windows, placa, TPM, MACs) para guardar como referência e comparar depois; também compara dois PCs em busca de identidade duplicada. Método e limites em `CLONAGEM-COMO-FUNCIONA.md`.
 - **Clientes** — cadastro dos computadores dos clientes; **monitorar todos
   agora** em paralelo (tempo limite por máquina, alertas só quando algo muda)

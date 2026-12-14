@@ -171,6 +171,7 @@ function New-Tab($Title) {
 $tabHome = New-Tab '  Início  '
 $tabAudit = New-Tab '  Verificar este PC  '
 $tabMalware = New-Tab '  Malware  '
+$tabNetMal = New-Tab '  Malware na rede  '
 $tabNetwork = New-Tab '  Rede local  '
 $tabRemote = New-Tab '  Outro computador  '
 $tabClients = New-Tab '  Clientes  '
@@ -192,6 +193,7 @@ $navDefs = @(
     @($tabHome, [string][char]0x2302, 'Início', 'Visão geral e ações rápidas'),
     @($tabAudit, [string][char]0x2714, 'Verificar PC', 'Verifique a segurança deste computador e gere a nota de 0 a 100'),
     @($tabMalware, [string][char]0x2623, 'Malware', 'Detecte processos suspeitos, RATs, keyloggers, persistência e rootkits, com correção'),
+    @($tabNetMal, [string][char]0x26A0, 'Malware na rede', 'Procure vírus em outros PCs da rede e corrija ou exclua os arquivos maliciosos'),
     @($tabNetwork, [string][char]0x21C4, 'Rede local', 'Descubra quem está conectado à sua rede'),
     @($tabRemote, [string][char]0x2318, 'Outro computador', 'Audite um computador remoto da rede'),
     @($tabClients, [string][char]0x2630, 'Clientes', 'Cadastro e monitoramento dos computadores dos clientes'),
@@ -260,7 +262,7 @@ $cancelBtn.Add_Click({
 $timer.Add_Tick({
     if (-not $script:Bg) { $timer.Stop(); return }
     $elapsed = [int]((Get-Date) - $script:Bg.Started).TotalSeconds
-    if ($script:Bg.Kind -eq 'Scan' -and $script:Bg.Progress -and [int]$script:Bg.Progress.Total -gt 0) {
+    if ($script:Bg.Kind -in @('Scan', 'NmProbe', 'NmScan') -and $script:Bg.Progress -and [int]$script:Bg.Progress.Total -gt 0) {
         $progress.Style = 'Continuous'; $progress.Maximum = [int]$script:Bg.Progress.Total
         $progress.Value = [math]::Min([int]$script:Bg.Progress.Done, $progress.Maximum)
         $statusLabel.Text = ('Procurando dispositivos na rede... {0} de {1} endereços ({2}s)' -f $script:Bg.Progress.Done, $script:Bg.Progress.Total, $elapsed)
@@ -272,7 +274,7 @@ $timer.Add_Tick({
     try {
         $allOut = @($script:Bg.PS.EndInvoke($script:Bg.Handle))
         $result = $allOut | Select-Object -First 1
-        if ($kind -eq 'MalReport') { $result = $allOut }
+        if ($kind -in @('MalReport', 'NmProbe', 'NmScan', 'NmFix', 'NmReport')) { $result = $allOut }
         $errors = @($script:Bg.PS.Streams.Error)
         if ($errors.Count -gt 0 -and -not $result) { throw $errors[0].Exception.Message }
         switch ($kind) {
@@ -288,6 +290,10 @@ $timer.Add_Tick({
             'MalScan' { On-MalScanDone $result }
             'MalFix' { On-MalFixDone $result }
             'MalReport' { On-MalReportDone $result }
+            'NmProbe' { On-NmProbeDone $result }
+            'NmScan' { On-NmScanDone $result }
+            'NmFix' { On-NmFixDone $result }
+            'NmReport' { On-NmReportDone $result }
         }
     } catch {
         $statusLabel.Text = 'Algo deu errado. Veja a mensagem.'
@@ -929,10 +935,12 @@ New-Label $tabMalware 'Procura processos suspeitos, RATs, keyloggers, persistên
 $btnMalScan = New-Button $tabMalware 'DETECTAR MALWARE' 24 92 260 52 $null $true
 $malMode = New-Combo $tabMalware 296 102 230 @('Completa (mais precisa)', 'Rápida')
 $malSummary = New-Label $tabMalware 'Clique em DETECTAR MALWARE. Abra como Administrador para a análise completa.' 540 96 576 48 $F.Body $C.Muted
-$btnMalFixSel = New-Button $tabMalware 'CORRIGIR SELECIONADAS' 24 152 280 40 $null $false
-$btnMalFixSafe = New-Button $tabMalware 'CORRIGIR O QUE É SEGURO' 316 152 280 40 $null $false
-$btnMalReport = New-Button $tabMalware 'RELATÓRIO HTML + PDF' 608 152 250 40 $null $false
-$btnMalQuar = New-Button $tabMalware 'QUARENTENA' 870 152 246 40 $null $false
+$btnMalFixSel = New-Button $tabMalware 'CORRIGIR SELECIONADAS' 24 152 240 40 $null $false
+$btnMalFixSafe = New-Button $tabMalware 'CORRIGIR O QUE É SEGURO' 274 152 240 40 $null $false
+$btnMalDelete = New-Button $tabMalware 'EXCLUIR ARQUIVOS' 524 152 200 40 $null $false
+$btnMalDelete.BackColor = [Drawing.Color]::FromArgb(150, 30, 50); $btnMalDelete.FlatAppearance.BorderColor = $C.Danger
+$btnMalReport = New-Button $tabMalware 'RELATÓRIO HTML + PDF' 734 152 200 40 $null $false
+$btnMalQuar = New-Button $tabMalware 'QUARENTENA' 944 152 172 40 $null $false
 $malGrid = New-Grid $tabMalware 24 202 1092 300 @(
     @('Risco', 78), @('Categoria', 150), @('Ameaça / indicador', 300), @('Evidência', 290), @('Correção disponível', 274))
 $malStatus = New-Label $tabMalware 'Selecione linhas (Ctrl/Shift para várias) e clique em CORRIGIR SELECIONADAS. "Seguro" = reversível e de baixo impacto; "Cautela" = leia o aviso antes.' 24 510 1092 44 $F.Small $C.Warn
@@ -1012,6 +1020,19 @@ $btnMalFixSafe.Add_Click({
     if (-not $script:MalScan) { Show-Msg 'Rode DETECTAR MALWARE primeiro.' 'Malware Detector'; return }
     Confirm-And-ApplyMalwareFixes @($script:MalPlan | Where-Object { $_.Risk -eq 'Segura' })
 })
+$btnMalDelete.Add_Click({
+    if (-not $script:MalScan) { Show-Msg 'Rode DETECTAR MALWARE primeiro.' 'Malware Detector'; return }
+    if ($malGrid.SelectedRows.Count -eq 0) { Show-Msg 'Selecione uma ou mais linhas com ameaças.' 'Malware Detector'; return }
+    $ids = @()
+    foreach ($row in $malGrid.SelectedRows) { if ($row.Index -lt $script:MalRows.Count -and $script:MalRows[$row.Index].Threat) { $ids += $script:MalRows[$row.Index].Threat.Id } }
+    $plan = @(Get-NZMalwareDeletePlan -Scan $script:MalScan -OnlyIds $ids)
+    if ($plan.Count -eq 0) { Show-Msg 'As linhas selecionadas não têm arquivo para excluir.' 'Malware Detector'; return }
+    if (-not $script:IsAdmin) { Show-Msg 'Excluir precisa de Administrador. Abra pelo ABRIR-COMO-ADMINISTRADOR.bat.' 'Malware Detector'; return }
+    $list = ($plan | ForEach-Object { '• ' + $_.Title }) -join "`r`n"
+    if ([Windows.Forms.MessageBox]::Show("EXCLUIR DEFINITIVAMENTE?`r`n`r`n$list`r`n`r`nOs arquivos serão APAGADOS (não vão para a quarentena). O SHA-256 fica registrado. Prefira CORRIGIR (quarentena) se tiver dúvida.", 'Excluir arquivos', 'YesNo', 'Stop') -ne 'Yes') { return }
+    if ([Windows.Forms.MessageBox]::Show('Confirmação final: apagar definitivamente?', 'Excluir arquivos', 'YesNo', 'Stop') -ne 'Yes') { return }
+    Start-Bg 'MalFix' 'param($Core, $PlanJson) . $Core; Invoke-NZMalwareFixPlan -Plan (ConvertFrom-NZPlanJson $PlanJson)' @($script:CorePath, ($plan | ConvertTo-Json -Depth 6)) 'Excluindo arquivos maliciosos...'
+})
 function On-MalFixDone($Result) {
     $lines = @($Result.RestoreNote, '')
     foreach ($r in $Result.Results) { $lines += ('[{0}] {1} - {2}' -f $(if ($r.Success) { 'OK' } else { 'FALHA' }), $r.Title, $r.Message) }
@@ -1047,6 +1068,15 @@ function Show-QuarantineDialog {
     if ($items.Count -eq 0) { [void]$lb.Items.Add('A quarentena está vazia.') }
     $dlg.Controls.Add($lb)
     $r = New-Button $dlg 'RESTAURAR SELECIONADO' 16 350 260 44 $null $false
+    $x = New-Button $dlg 'EXCLUIR DEFINITIVAMENTE' 504 350 110 44 $null $false
+    $x.Text = 'EXCLUIR'; $x.BackColor = [Drawing.Color]::FromArgb(150, 30, 50); $x.FlatAppearance.BorderColor = $C.Danger
+    $x.Add_Click({
+        if ($lb.SelectedIndex -lt 0 -or $items.Count -eq 0) { return }
+        $it = $items[$lb.SelectedIndex]
+        if ([Windows.Forms.MessageBox]::Show("Excluir DEFINITIVAMENTE este item da quarentena?`r`n`r`n$($it.OriginalPath)`r`n`r`nNão poderá ser restaurado.", 'Excluir da quarentena', 'YesNo', 'Stop') -ne 'Yes') { return }
+        try { Remove-NZQuarantineItem -Id $it.Id; Show-Msg 'Item excluído definitivamente.' 'Quarentena'; $dlg.Close() }
+        catch { Show-Msg ('Não foi possível excluir: ' + $_.Exception.Message) 'Erro' }
+    })
     $o = New-Button $dlg 'ABRIR PASTA' 290 350 200 44 { New-Item -ItemType Directory -Path (Get-NZQuarantineDir) -Force | Out-Null; Start-Process explorer.exe (Get-NZQuarantineDir) } $false
     $c = New-Button $dlg 'FECHAR' 628 350 200 44 { $dlg.Close() } $true
     $r.Add_Click({
@@ -1060,6 +1090,155 @@ function Show-QuarantineDialog {
     [void]$dlg.ShowDialog($form)
 }
 $btnMalQuar.Add_Click({ Show-QuarantineDialog })
+
+# ---------- aba Malware na rede ----------
+New-Label $tabNetMal 'Malware na rede' 24 12 700 28 $F.H $C.Text | Out-Null
+New-Label $tabNetMal 'Procura sinais de vírus em outros computadores da rede e permite corrigir (quarentena) ou excluir os arquivos maliciosos. A varredura completa roda no próprio PC remoto via WinRM, com uma conta administradora autorizada. Use somente em computadores seus ou com autorização do dono.' 24 40 1092 44 $F.Small $C.Muted | Out-Null
+$authNetMal = New-Object Windows.Forms.CheckBox
+$authNetMal.Text = 'Estes computadores são meus ou tenho autorização do dono para verificar e corrigir.'
+$authNetMal.Location = New-Object Drawing.Point(24, 88); $authNetMal.Size = New-Object Drawing.Size(760, 26)
+$authNetMal.Font = $F.Body; $authNetMal.ForeColor = $C.Warn; $authNetMal.BackColor = [Drawing.Color]::Transparent
+$tabNetMal.Controls.Add($authNetMal)
+New-Label $tabNetMal 'Computadores (nome ou IP, um por linha):' 24 120 420 22 $F.Small $C.Muted | Out-Null
+$nmTargets = New-Object Windows.Forms.TextBox
+$nmTargets.Multiline = $true; $nmTargets.ScrollBars = 'Vertical'; $nmTargets.Font = $F.Body
+$nmTargets.Location = New-Object Drawing.Point(24, 144); $nmTargets.Size = New-Object Drawing.Size(520, 76)
+$nmTargets.BackColor = $C.Panel; $nmTargets.ForeColor = $C.Text; $nmTargets.BorderStyle = 'FixedSingle'
+$tabNetMal.Controls.Add($nmTargets)
+$btnNmFromNet = New-Button $tabNetMal 'USAR OS DISPOSITIVOS DA REDE LOCAL' 556 144 300 36 $null $false
+$nmMode = New-Combo $tabNetMal 868 148 248 @('Completa (mais precisa)', 'Rápida')
+$nmHint = New-Label $tabNetMal 'Dica: rode antes "Rede local > Procurar dispositivos" para listar os IPs.' 556 186 560 36 $F.Small $C.Muted
+$btnNmProbe = New-Button $tabNetMal 'PROCURAR PORTAS DE RAT (SEM SENHA)' 24 232 330 44 $null $false
+$btnNmScan = New-Button $tabNetMal 'DETECTAR MALWARE NOS PCs (WinRM)' 366 232 340 44 $null $true
+$btnNmFix = New-Button $tabNetMal 'CORRIGIR SELECIONADOS' 718 232 220 44 $null $false
+$btnNmDelete = New-Button $tabNetMal 'EXCLUIR ARQUIVOS' 950 232 166 44 $null $false
+$btnNmDelete.BackColor = [Drawing.Color]::FromArgb(150, 30, 50); $btnNmDelete.FlatAppearance.BorderColor = $C.Danger
+$nmGrid = New-Grid $tabNetMal 24 288 1092 232 @(
+    @('Computador', 130), @('Risco', 76), @('Categoria', 140), @('Ameaça / indicador', 290), @('Evidência', 250), @('Correção', 206))
+$btnNmReport = New-Button $tabNetMal 'RELATÓRIOS HTML + PDF' 24 528 260 36 $null $false
+$nmStatus = New-Label $tabNetMal 'CORRIGIR move para quarentena (reversível). EXCLUIR apaga definitivamente (fica o SHA-256 no registro) e pede confirmação extra.' 296 528 820 40 $F.Small $C.Warn
+$script:NmRows = @(); $script:NmResults = @(); $script:NmCred = $null; $script:NmProbe = @()
+
+function Get-NmTargets { return @(Convert-NZTargetList $nmTargets.Text) }
+$btnNmFromNet.Add_Click({
+    $ips = @(); foreach ($r in $devicesGrid.Rows) { if ($r.Cells[0].Value) { $ips += [string]$r.Cells[0].Value } }
+    if ($ips.Count -eq 0) { Show-Msg 'Nenhum dispositivo na lista. Vá em "Rede local" e clique em PROCURAR DISPOSITIVOS primeiro.' 'Malware na rede'; return }
+    $nmTargets.Text = ($ips -join "`r`n")
+})
+function Show-NmRows($Rows) {
+    # $Rows: lista de @{ Computer; Level; Category; Title; Evidence; Fix; Threat; Scan }
+    $script:NmRows = @($Rows)
+    $nmGrid.Rows.Clear()
+    $colors = @{ Critico = [Drawing.Color]::FromArgb(255, 77, 109); Alto = [Drawing.Color]::FromArgb(255, 140, 66)
+        Medio = [Drawing.Color]::FromArgb(255, 209, 102); Baixo = [Drawing.Color]::FromArgb(76, 201, 240); Info = [Drawing.Color]::FromArgb(157, 180, 200) }
+    foreach ($r in $script:NmRows) {
+        $lvl = switch ($r.Level) { 'Critico' { 'Crítico' } 'Medio' { 'Médio' } default { $r.Level } }
+        $fixText = if ($r.Fix) { '{0} [{1}]' -f $r.Fix.Title, $r.Fix.Risk } else { 'Sem correção automática' }
+        $i = $nmGrid.Rows.Add($r.Computer, $lvl, $r.Category, $r.Title, $r.Evidence, $fixText)
+        if ($colors.ContainsKey([string]$r.Level)) { $nmGrid.Rows[$i].Cells[1].Style.ForeColor = $colors[[string]$r.Level] }
+    }
+}
+$btnNmProbe.Add_Click({
+    if (-not $authNetMal.Checked) { Show-Msg 'Marque a confirmação de autorização.' 'Malware na rede'; return }
+    $t = Get-NmTargets
+    if ($t.Count -eq 0) { Show-Msg 'Informe os IPs (ou use os dispositivos da rede local).' 'Malware na rede'; return }
+    $prog = [hashtable]::Synchronized(@{ Done = 0; Total = 0 })
+    Start-Bg 'NmProbe' 'param($Core, $Ips, $Progress) . $Core; Get-NZRatPortProbe -Ips $Ips -Progress $Progress' @($script:CorePath, [string[]]$t, $prog) 'Procurando portas de RAT/backdoor...'
+    if ($script:Bg) { $script:Bg.Progress = $prog }
+})
+function On-NmProbeDone($Result) {
+    $rows = @(); foreach ($x in @($Result | Where-Object { $_ })) { $rows += [pscustomobject]@{ Computer = $x.Computer; Level = $x.Level; Category = $x.Category; Title = $x.Title; Evidence = $x.Evidence; Fix = $null; Threat = $null; Scan = $null } }
+    Show-NmRows $rows
+    $statusLabel.Text = 'Sonda de portas concluída.'
+    if ($rows.Count -eq 0) { $nmStatus.Text = 'Nenhuma porta típica de RAT respondeu nos IPs testados. Isso não prova que estão limpos: use DETECTAR MALWARE NOS PCs.' }
+    else { $nmStatus.Text = ('{0} computador(es) com portas suspeitas. Audite-os com DETECTAR MALWARE NOS PCs (WinRM).' -f $rows.Count) }
+}
+$btnNmScan.Add_Click({
+    if (-not $authNetMal.Checked) { Show-Msg 'Marque a confirmação de autorização.' 'Malware na rede'; return }
+    $t = Get-NmTargets
+    if ($t.Count -eq 0) { Show-Msg 'Informe ao menos um computador.' 'Malware na rede'; return }
+    $cred = Get-Credential -Message 'Conta administradora autorizada dos computadores (a senha fica só na memória deste programa)'
+    if (-not $cred) { return }
+    $script:NmCred = $cred
+    $profile = if ($nmMode.SelectedIndex -eq 0) { 'Full' } else { 'Quick' }
+    $prog = [hashtable]::Synchronized(@{ Done = 0; Total = 0 })
+    Start-Bg 'NmScan' 'param($Core, $Computers, $Cred, $Profile, $Progress) . $Core; Invoke-NZNetworkMalwareSweep -Computers $Computers -Credential $Cred -Profile $Profile -Progress $Progress' @($script:CorePath, [string[]]$t, $cred, $profile, $prog) ('Verificando {0} computador(es) pela rede...' -f $t.Count)
+    if ($script:Bg) { $script:Bg.Progress = $prog }
+})
+function On-NmScanDone($Result) {
+    $script:NmResults = @($Result | Where-Object { $_ })
+    $rows = @(); $errs = @()
+    foreach ($r in $script:NmResults) {
+        if ($r.Error) { $errs += ('{0}: {1}' -f $r.Computer, $r.Error); $rows += [pscustomobject]@{ Computer = $r.Computer; Level = 'Info'; Category = 'Conexão'; Title = 'Não foi possível verificar este PC'; Evidence = $r.Error; Fix = $null; Threat = $null; Scan = $null }; continue }
+        $sc = $r.Scan
+        $plan = @(Get-NZMalwarePlan -Scan $sc)
+        foreach ($t in @($sc.Threats)) {
+            $fix = $null; if ($t.Fix) { $fix = $t.Fix }
+            $rows += [pscustomobject]@{ Computer = $r.Computer; Level = [string]$t.Level; Category = $t.Category; Title = $t.Title; Evidence = $t.Evidence; Fix = $fix; Threat = $t; Scan = $sc }
+        }
+        if (@($sc.Threats | Where-Object { $_.Level -ne 'Info' }).Count -eq 0) { $rows += [pscustomobject]@{ Computer = $r.Computer; Level = 'Info'; Category = 'Geral'; Title = ('Sem indicadores (risco {0})' -f $sc.RiskLevel); Evidence = ''; Fix = $null; Threat = $null; Scan = $sc } }
+    }
+    Show-NmRows $rows
+    $statusLabel.Text = 'Varredura de rede concluída.'
+    $okCount = @($script:NmResults | Where-Object { -not $_.Error }).Count
+    $nmStatus.Text = ('{0} de {1} computador(es) verificados.{2} Selecione linhas e use CORRIGIR (quarentena) ou EXCLUIR.' -f $okCount, $script:NmResults.Count, $(if ($errs.Count) { ' Falhas: ' + $errs.Count + ' (WinRM desligado, credencial errada ou firewall).' } else { '' }))
+}
+function Get-NmSelectedByComputer {
+    # Agrupa as linhas selecionadas por computador, com as ameaças escolhidas.
+    $by = @{}
+    foreach ($row in $nmGrid.SelectedRows) {
+        if ($row.Index -ge $script:NmRows.Count) { continue }
+        $m = $script:NmRows[$row.Index]
+        if (-not $m.Threat -or -not $m.Scan) { continue }
+        if (-not $by.ContainsKey($m.Computer)) { $by[$m.Computer] = @{ Scan = $m.Scan; Ids = @() } }
+        $by[$m.Computer].Ids += $m.Threat.Id
+    }
+    return $by
+}
+function Start-NmFix($Delete) {
+    if (-not $script:NmCred) { Show-Msg 'Rode DETECTAR MALWARE NOS PCs primeiro (as credenciais ficam só em memória).' 'Malware na rede'; return }
+    $by = Get-NmSelectedByComputer
+    if ($by.Count -eq 0) { Show-Msg 'Selecione linhas com ameaças encontradas pela varredura (a sonda de portas não tem correção automática).' 'Malware na rede'; return }
+    $jobs = @(); $lines = @()
+    foreach ($comp in $by.Keys) {
+        $sc = $by[$comp].Scan; $ids = $by[$comp].Ids
+        if ($Delete) { $plan = @(Get-NZMalwareDeletePlan -Scan $sc -OnlyIds $ids) }
+        else { $plan = @(Get-NZMalwarePlan -Scan $sc | Where-Object { $ids -contains $_.ThreatId }) }
+        if ($plan.Count -eq 0) { continue }
+        $jobs += [pscustomobject]@{ Computer = $comp; Plan = $plan }
+        $lines += ('[{0}]' -f $comp); foreach ($p in $plan) { $lines += ('  • [{0}] {1}' -f $p.Risk, $p.Title) }
+    }
+    if ($jobs.Count -eq 0) { Show-Msg 'As linhas selecionadas não têm arquivo/correção automática. Veja a recomendação e siga manualmente.' 'Malware na rede'; return }
+    $msg = if ($Delete) { "EXCLUIR DEFINITIVAMENTE nos computadores abaixo?`r`n`r`n" + ($lines -join "`r`n") + "`r`n`r`nOs arquivos serão APAGADOS (não vão para a quarentena). O SHA-256 fica registrado em cada PC. Só continue se tiver certeza de que são maliciosos." }
+    else { "Aplicar estas correções (quarentena reversível)?`r`n`r`n" + ($lines -join "`r`n") + "`r`n`r`nCada PC tenta criar um ponto de restauração antes." }
+    $icon = if ($Delete) { 'Stop' } else { 'Warning' }
+    if ([Windows.Forms.MessageBox]::Show($msg, 'Confirmar na rede', 'YesNo', $icon) -ne 'Yes') { return }
+    if ($Delete -and [Windows.Forms.MessageBox]::Show('Confirmação final: apagar definitivamente os arquivos listados?', 'EXCLUIR ARQUIVOS', 'YesNo', 'Stop') -ne 'Yes') { return }
+    Start-Bg 'NmFix' 'param($Core, $Jobs, $Cred) . $Core; foreach ($j in $Jobs) { try { $r = Invoke-NZRemoteMalwareFix -ComputerName $j.Computer -Credential $Cred -Plan $j.Plan; [pscustomobject]@{ Computer = $j.Computer; Error = ""; Result = $r } } catch { [pscustomobject]@{ Computer = $j.Computer; Error = $_.Exception.Message; Result = $null } } }' @($script:CorePath, $jobs, $script:NmCred) 'Aplicando nos computadores remotos...'
+}
+$btnNmFix.Add_Click({ Start-NmFix $false })
+$btnNmDelete.Add_Click({ Start-NmFix $true })
+function On-NmFixDone($Result) {
+    $lines = @()
+    foreach ($r in @($Result | Where-Object { $_ })) {
+        $lines += "[$($r.Computer)]"
+        if ($r.Error) { $lines += "  FALHA: $($r.Error)"; continue }
+        $lines += "  $($r.Result.RestoreNote)"
+        foreach ($x in @($r.Result.Results)) { $lines += ('  [{0}] {1} - {2}' -f $(if ($x.Success) { 'OK' } else { 'FALHA' }), $x.Title, $x.Message) }
+    }
+    Show-Msg (($lines -join "`r`n") + "`r`n`r`nRode DETECTAR MALWARE NOS PCs de novo para confirmar.") 'Resultado na rede'
+    $statusLabel.Text = 'Correções na rede concluídas.'
+}
+$btnNmReport.Add_Click({
+    $scans = @($script:NmResults | Where-Object { -not $_.Error -and $_.Scan } | ForEach-Object { $_.Scan })
+    if ($scans.Count -eq 0) { Show-Msg 'Rode DETECTAR MALWARE NOS PCs primeiro.' 'Malware na rede'; return }
+    Start-Bg 'NmReport' 'param($Core, $Scans, $Dir, $Client, $Tech, $Os) . $Core; foreach ($s in $Scans) { Export-NZMalwareReport -Scan $s -Directory $Dir -ClientName $Client -Technician $Tech -ServiceOrder $Os }' @($script:CorePath, $scans, $script:ReportsDir, $clientBox.Text.Trim(), $techBox.Text.Trim(), $osBox.Text.Trim()) 'Gerando relatórios dos computadores...'
+})
+function On-NmReportDone($Files) {
+    $statusLabel.Text = 'Relatórios da rede salvos na pasta Reports.'
+    Show-Msg ("Relatórios salvos na pasta Reports (um por computador, em HTML, PDF e JSON):`r`n`r`n" + ((@($Files) | Where-Object { $_ -like '*.html' }) -join "`r`n")) 'Relatórios'
+    try { Start-Process $script:ReportsDir } catch { }
+}
 
 # ---------- aba Relatórios ----------
 New-Label $tabReports 'Relatórios salvos (pasta Reports)' 24 18 700 30 $F.H $C.Text | Out-Null
@@ -1191,7 +1370,7 @@ $btnSelfTest = New-Button $tabHelp 'EXECUTAR AUTOTESTE' 748 558 368 42 {
 
 # ---------- início ----------
 $script:ActionButtons = @($btnHomeAudit, $btnHomeNetwork, $btnHomeRemote, $btnHomeReports,
-    $btnAudit, $btnScan, $btnDetect, $btnTestRemote, $btnRemoteAudit, $btnCompare, $btnRunCycle, $btnAddEndpoint, $btnAuditEndpoint, $btnCollectFp, $btnCompareFp, $btnComparePair, $btnFixAnalyze, $btnHomeMalware, $btnMalScan, $btnMalFixSel, $btnMalFixSafe, $btnMalReport, $btnMalQuar, $btnFixSelected, $btnFixSafe, $btnSelfHealth, $btnSelfRepair)
+    $btnAudit, $btnScan, $btnDetect, $btnTestRemote, $btnRemoteAudit, $btnCompare, $btnRunCycle, $btnAddEndpoint, $btnAuditEndpoint, $btnCollectFp, $btnCompareFp, $btnComparePair, $btnFixAnalyze, $btnHomeMalware, $btnNmProbe, $btnNmScan, $btnNmFix, $btnNmDelete, $btnNmReport, $btnMalDelete, $btnMalScan, $btnMalFixSel, $btnMalFixSafe, $btnMalReport, $btnMalQuar, $btnFixSelected, $btnFixSafe, $btnSelfHealth, $btnSelfRepair)
 $detected = Get-NZLocalNetworkCidr
 if ($detected) { $cidrBox.Text = $detected }
 Refresh-Reports

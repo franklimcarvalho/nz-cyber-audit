@@ -1124,3 +1124,5 @@ function Invoke-NZSelfRepair {
 # ---------- Malware Detector (5.3) ----------
 $script:NZMalwarePath = Join-Path $PSScriptRoot 'NZCA-Malware.ps1'
 if (Test-Path -LiteralPath $script:NZMalwarePath) { . $script:NZMalwarePath }
+$script:NZNetMalwarePath = Join-Path $PSScriptRoot 'NZCA-NetMalware.ps1'
+if (Test-Path -LiteralPath $script:NZNetMalwarePath) { . $script:NZNetMalwarePath }

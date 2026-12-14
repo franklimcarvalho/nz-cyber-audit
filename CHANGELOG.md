@@ -1,6 +1,8 @@
-# NZ CYBER AUDIT — histórico de versões
+﻿# NZ CYBER AUDIT — histórico de versões
 
 ## 5.3 PRO
+
+**MALWARE NA REDE** (aba nova): procura sinais de vírus em outros PCs da rede. (1) sonda de portas típicas de RAT/backdoor, sem senha; (2) varredura completa do Malware Detector em cada PC via WinRM, com conta administradora autorizada (senha só em memória); (3) CORRIGIR (quarentena reversível) ou **EXCLUIR** arquivos maliciosos, com confirmação dupla; (4) relatório HTML + PDF por computador. Também há **EXCLUIR ARQUIVOS** na aba Malware e **EXCLUIR** dentro da Quarentena. Exclusão recusa arquivos do sistema e guarda o SHA-256 no registro. Veja `MALWARE-DETECTOR.md`.
 
 **Painel redesenhado:** navegação lateral com ícones (no lugar das abas), cabeçalho com degradê que mostra a seção atual, cartões com faixa de destaque, tabelas zebradas, botões com efeito ao passar o mouse, status de Administrador na lateral e, no Início, cartão e botão do Malware Detector. A janela ficou maior (1360x820) para acomodar a lateral.
 
