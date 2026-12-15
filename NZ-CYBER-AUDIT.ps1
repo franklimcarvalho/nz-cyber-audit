@@ -1109,7 +1109,7 @@ $nmTargets.BackColor = $C.Panel; $nmTargets.ForeColor = $C.Text; $nmTargets.Bord
 $tabNetMal.Controls.Add($nmTargets)
 $btnNmFromNet = New-Button $tabNetMal 'USAR OS DISPOSITIVOS DA REDE LOCAL' 556 144 300 36 $null $false
 $nmMode = New-Combo $tabNetMal 868 148 248 @('Completa (mais precisa)', 'Rápida')
-$nmHint = New-Label $tabNetMal 'Dica: rode antes "Rede local > Procurar dispositivos" para listar os IPs.' 556 186 560 36 $F.Small $C.Muted
+$nmHint = New-Label $tabNetMal 'Já vem com o nome deste PC. Para a rede toda: rode "Rede local > Procurar dispositivos" e use o botão acima.' 556 186 560 36 $F.Small $C.Muted
 $btnNmProbe = New-Button $tabNetMal 'PROCURAR PORTAS DE RAT (SEM SENHA)' 24 232 330 44 $null $false
 $btnNmScan = New-Button $tabNetMal 'DETECTAR MALWARE NOS PCs (WinRM)' 366 232 340 44 $null $true
 $btnNmFix = New-Button $tabNetMal 'CORRIGIR SELECIONADOS' 718 232 220 44 $null $false
@@ -1377,6 +1377,12 @@ $script:ActionButtons = @($btnHomeAudit, $btnHomeNetwork, $btnHomeRemote, $btnHo
     $btnAudit, $btnScan, $btnDetect, $btnTestRemote, $btnRemoteAudit, $btnCompare, $btnRunCycle, $btnAddEndpoint, $btnAuditEndpoint, $btnCollectFp, $btnCompareFp, $btnComparePair, $btnFixAnalyze, $btnHomeMalware, $btnNmProbe, $btnNmScan, $btnNmFix, $btnNmDelete, $btnNmReport, $btnMalDelete, $btnMalScan, $btnMalFixSel, $btnMalFixSafe, $btnMalReport, $btnMalQuar, $btnFixSelected, $btnFixSafe, $btnSelfHealth, $btnSelfRepair)
 $detected = Get-NZLocalNetworkCidr
 if ($detected) { $cidrBox.Text = $detected }
+# Pré-preenche com este computador (nome e IP) para facilitar o primeiro uso.
+$script:ThisHost = $env:COMPUTERNAME
+$script:ThisIp = ''
+try { $script:ThisIp = [string](Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4Address -and $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress } catch { }
+if ($script:ThisHost) { $nmTargets.Text = $script:ThisHost }
+$statusLabel.Text = ('Este computador: {0}{1}{2}' -f $script:ThisHost, $(if ($script:ThisIp) { ' (' + $script:ThisIp + ')' } else { '' }), $(if ($detected) { ' | Rede: ' + $detected } else { '' }))
 Refresh-Reports
 Refresh-Endpoints
 try {
