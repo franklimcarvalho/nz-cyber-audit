@@ -939,11 +939,12 @@ $btnMalFixSel = New-Button $tabMalware 'CORRIGIR SELECIONADAS' 24 152 240 40 $nu
 $btnMalFixSafe = New-Button $tabMalware 'CORRIGIR O QUE É SEGURO' 274 152 240 40 $null $false
 $btnMalDelete = New-Button $tabMalware 'EXCLUIR ARQUIVOS' 524 152 200 40 $null $false
 $btnMalDelete.BackColor = [Drawing.Color]::FromArgb(150, 30, 50); $btnMalDelete.FlatAppearance.BorderColor = $C.Danger
-$btnMalReport = New-Button $tabMalware 'RELATÓRIO HTML + PDF' 734 152 200 40 $null $false
+$btnMalReport = New-Button $tabMalware 'RELATÓRIO TÉCNICO' 734 152 200 40 $null $false
 $btnMalQuar = New-Button $tabMalware 'QUARENTENA' 944 152 172 40 $null $false
+$btnMalClient = New-Button $tabMalware 'RELATÓRIO PARA O CLIENTE (PDF)' 24 508 300 36 $null $true
 $malGrid = New-Grid $tabMalware 24 202 1092 300 @(
     @('Risco', 70), @('Categoria', 110), @('Ameaça / indicador', 230), @('Evidência', 200), @('Local do arquivo', 290), @('Correção disponível', 192))
-$malStatus = New-Label $tabMalware 'Selecione linhas (Ctrl/Shift para várias) e clique em CORRIGIR SELECIONADAS. "Seguro" = reversível e de baixo impacto; "Cautela" = leia o aviso antes.' 24 510 1092 44 $F.Small $C.Warn
+$malStatus = New-Label $tabMalware 'Selecione linhas (Ctrl/Shift para várias) e clique em CORRIGIR SELECIONADAS. "Seguro" = reversível e de baixo impacto; "Cautela" = leia o aviso antes.' 336 508 780 44 $F.Small $C.Warn
 $script:MalScan = $null
 $script:MalRows = @()
 $script:MalPlan = @()
@@ -1021,6 +1022,11 @@ $btnMalFixSel.Add_Click({
 $btnMalFixSafe.Add_Click({
     if (-not $script:MalScan) { Show-Msg 'Rode DETECTAR MALWARE primeiro.' 'Malware Detector'; return }
     Confirm-And-ApplyMalwareFixes @($script:MalPlan | Where-Object { $_.Risk -eq 'Segura' })
+})
+$btnMalClient.Add_Click({
+    if (-not $script:MalScan) { Show-Msg 'Rode DETECTAR MALWARE primeiro.' 'Relatório para o cliente'; return }
+    $item = [pscustomobject]@{ Computer = $script:MalScan.ComputerName; Error = ''; Scan = $script:MalScan }
+    Start-Bg 'NmReport' 'param($Core, $Items, $Dir, $Client, $Tech, $Os) . $Core; Export-NZClientReport -Items $Items -Directory $Dir -ClientName $Client -Technician $Tech -ServiceOrder $Os' @($script:CorePath, @($item), $script:ReportsDir, $clientBox.Text.Trim(), $techBox.Text.Trim(), $osBox.Text.Trim()) 'Gerando o relatório para o cliente...'
 })
 $btnMalDelete.Add_Click({
     if (-not $script:MalScan) { Show-Msg 'Rode DETECTAR MALWARE primeiro.' 'Malware Detector'; return }
@@ -1117,8 +1123,9 @@ $btnNmDelete = New-Button $tabNetMal 'EXCLUIR ARQUIVOS' 950 232 166 44 $null $fa
 $btnNmDelete.BackColor = [Drawing.Color]::FromArgb(150, 30, 50); $btnNmDelete.FlatAppearance.BorderColor = $C.Danger
 $nmGrid = New-Grid $tabNetMal 24 288 1092 232 @(
     @('Computador', 110), @('Risco', 64), @('Categoria', 100), @('Ameaça / indicador', 210), @('Evidência', 190), @('Local do arquivo', 270), @('Correção', 148))
-$btnNmReport = New-Button $tabNetMal 'RELATÓRIOS HTML + PDF' 24 528 260 36 $null $false
-$nmStatus = New-Label $tabNetMal 'CORRIGIR move para quarentena (reversível). EXCLUIR apaga definitivamente (fica o SHA-256 no registro) e pede confirmação extra.' 296 528 820 40 $F.Small $C.Warn
+$btnNmReport = New-Button $tabNetMal 'RELATÓRIO TÉCNICO' 24 528 190 36 $null $false
+$btnNmClient = New-Button $tabNetMal 'RELATÓRIO PARA O CLIENTE (PDF)' 224 528 300 36 $null $true
+$nmStatus = New-Label $tabNetMal 'CORRIGIR move para quarentena (reversível). EXCLUIR apaga definitivamente (fica o SHA-256 no registro) e pede confirmação extra.' 536 528 580 40 $F.Small $C.Warn
 $script:NmRows = @(); $script:NmResults = @(); $script:NmCred = $null; $script:NmProbe = @()
 
 function Get-NmTargets { return @(Convert-NZTargetList $nmTargets.Text) }
@@ -1238,9 +1245,14 @@ $btnNmReport.Add_Click({
     if ($scans.Count -eq 0) { Show-Msg 'Rode DETECTAR MALWARE NOS PCs primeiro.' 'Malware na rede'; return }
     Start-Bg 'NmReport' 'param($Core, $Scans, $Dir, $Client, $Tech, $Os) . $Core; foreach ($s in $Scans) { Export-NZMalwareReport -Scan $s -Directory $Dir -ClientName $Client -Technician $Tech -ServiceOrder $Os }' @($script:CorePath, $scans, $script:ReportsDir, $clientBox.Text.Trim(), $techBox.Text.Trim(), $osBox.Text.Trim()) 'Gerando relatórios dos computadores...'
 })
+$btnNmClient.Add_Click({
+    if ($script:NmResults.Count -eq 0) { Show-Msg 'Rode DETECTAR MALWARE NOS PCs primeiro.' 'Relatório para o cliente'; return }
+    $probe = @($script:NmRows | Where-Object { -not $_.Scan -and $_.Level -ne 'Info' } | ForEach-Object { [pscustomobject]@{ Computer = $_.Computer; Title = $_.Title } })
+    Start-Bg 'NmReport' 'param($Core, $Items, $Dir, $Client, $Tech, $Os, $Probe) . $Core; Export-NZClientReport -Items $Items -Directory $Dir -ClientName $Client -Technician $Tech -ServiceOrder $Os -PortProbe $Probe' @($script:CorePath, $script:NmResults, $script:ReportsDir, $clientBox.Text.Trim(), $techBox.Text.Trim(), $osBox.Text.Trim(), $probe) 'Gerando o relatório para o cliente...'
+})
 function On-NmReportDone($Files) {
     $statusLabel.Text = 'Relatórios da rede salvos na pasta Reports.'
-    Show-Msg ("Relatórios salvos na pasta Reports (um por computador, em HTML, PDF e JSON):`r`n`r`n" + ((@($Files) | Where-Object { $_ -like '*.html' }) -join "`r`n")) 'Relatórios'
+    Show-Msg ("Relatórios salvos na pasta Reports (HTML e PDF):`r`n`r`n" + ((@($Files) | Where-Object { $_ -like '*.html' }) -join "`r`n")) 'Relatórios'
     try { Start-Process $script:ReportsDir } catch { }
 }
 
@@ -1374,7 +1386,7 @@ $btnSelfTest = New-Button $tabHelp 'EXECUTAR AUTOTESTE' 748 558 368 42 {
 
 # ---------- início ----------
 $script:ActionButtons = @($btnHomeAudit, $btnHomeNetwork, $btnHomeRemote, $btnHomeReports,
-    $btnAudit, $btnScan, $btnDetect, $btnTestRemote, $btnRemoteAudit, $btnCompare, $btnRunCycle, $btnAddEndpoint, $btnAuditEndpoint, $btnCollectFp, $btnCompareFp, $btnComparePair, $btnFixAnalyze, $btnHomeMalware, $btnNmProbe, $btnNmScan, $btnNmFix, $btnNmDelete, $btnNmReport, $btnMalDelete, $btnMalScan, $btnMalFixSel, $btnMalFixSafe, $btnMalReport, $btnMalQuar, $btnFixSelected, $btnFixSafe, $btnSelfHealth, $btnSelfRepair)
+    $btnAudit, $btnScan, $btnDetect, $btnTestRemote, $btnRemoteAudit, $btnCompare, $btnRunCycle, $btnAddEndpoint, $btnAuditEndpoint, $btnCollectFp, $btnCompareFp, $btnComparePair, $btnFixAnalyze, $btnHomeMalware, $btnNmProbe, $btnNmScan, $btnNmClient, $btnNmFix, $btnNmDelete, $btnNmReport, $btnMalDelete, $btnMalScan, $btnMalClient, $btnMalFixSel, $btnMalFixSafe, $btnMalReport, $btnMalQuar, $btnFixSelected, $btnFixSafe, $btnSelfHealth, $btnSelfRepair)
 $detected = Get-NZLocalNetworkCidr
 if ($detected) { $cidrBox.Text = $detected }
 # Pré-preenche com este computador (nome e IP) para facilitar o primeiro uso.
